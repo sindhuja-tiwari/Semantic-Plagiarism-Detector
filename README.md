@@ -187,9 +187,3 @@ http://localhost:5000
 **Sindhuja Tiwari**
 
 GitHub: [@sindhuja-tiwari](https://github.com/sindhuja-tiwari)
-
----
-
-<p align="center">
-  If you find this project interesting, consider giving it a ⭐
-</p>
