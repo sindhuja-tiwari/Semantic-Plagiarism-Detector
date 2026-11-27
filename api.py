@@ -36,7 +36,7 @@ log = logging.getLogger("plagiarism-api")
 
 # ── App factory ───────────────────────────────────────────────────────────────
 
-FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
+FRONTEND_DIR = Path(__file__).parent
 
 _pipeline: PlagiarismPipeline | None = None
 
