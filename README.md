@@ -119,4 +119,3 @@ vercel.json                     static deployment config
   (it needs a host that can run PyTorch and download the models) would make the live demo match the code.
 - Scores are similarity estimates, not proof of plagiarism. Review the highlighted passages before
   drawing any conclusion about a person.
-- The project does not do sentiment analysis, even though the repository name mentions it.
