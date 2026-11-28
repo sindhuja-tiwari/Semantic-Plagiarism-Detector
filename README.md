@@ -1,189 +1,122 @@
-# PlagiarismIQ — Semantic Plagiarism Detector
+# PlagiarismIQ: paraphrase-aware plagiarism detection
 
-<p align="center">
-  <strong>Detect textual similarity beyond exact word matching.</strong>
-</p>
+Compares a reference text with a suspect text and estimates how likely it is plagiarised, including
+when the wording has been changed. A keyword matcher misses a paraphrase; this scores meaning as well
+as shared words, and shows which words drove the verdict.
 
-<p align="center">
-  <a href="https://plagiarism-detector-through-sentiment-analysis-r1s6-m30sv3uqd.vercel.app/">
-    <img src="https://img.shields.io/badge/Live%20Demo-Visit%20PlagiarismIQ-7C3AED?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo">
-  </a>
-  <img src="https://img.shields.io/badge/Python-3.x-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
-  <img src="https://img.shields.io/badge/NLP-Semantic%20Analysis-0EA5E9?style=for-the-badge" alt="NLP">
-</p>
+**Live demo:** https://plagiarism-detector-through-sentiment-analysis-r1s6-m30sv3uqd.vercel.app/
+(runs a lightweight simulation in your browser, see [Two ways to run it](#two-ways-to-run-it))
 
----
+## Pipeline
 
-## Overview
-
-**PlagiarismIQ** is a web-based plagiarism and semantic text similarity detection project designed to identify similarities between two pieces of text, including cases where the original wording has been changed through paraphrasing.
-
-Unlike basic plagiarism checkers that primarily rely on exact keyword matching, this project explores a multi-stage Natural Language Processing (NLP) approach combining lexical retrieval, semantic embeddings, cross-encoder scoring, and explainability.
-
-The project includes an interactive browser-based application and a Python-based NLP pipeline.
-
-## Live Demo
-
-**Try the application here:**
-
-[Launch PlagiarismIQ →](https://plagiarism-detector-through-sentiment-analysis-r1s6-m30sv3uqd.vercel.app/)
-
-Compare two text samples, explore similarity scores, adjust detection sensitivity, and inspect sentence-level comparisons.
-
-## Key Features
-
-- **Multi-level similarity analysis:** Combines lexical and semantic similarity signals.
-- **BM25 scoring:** Evaluates shared terms using lexical matching.
-- **Semantic similarity:** Uses embedding-based similarity in the Python NLP implementation.
-- **Cross-encoder scoring:** Provides a more detailed comparison of text pairs in the Python implementation.
-- **Explainability:** Includes SHAP-based token attribution in the Python pipeline.
-- **Sentence-level comparison:** Identifies the closest matching sentence between two texts.
-- **Adjustable detection threshold:** Allows users to control detection sensitivity.
-- **Interactive visualization:** Displays similarity scores, verdicts, and highlighted phrases.
-- **Sample inputs:** Makes it easy to explore the application without preparing text manually.
-
-## NLP Pipeline
-
-The Python implementation follows this four-stage architecture:
-
-```text
-       Input Text A + Input Text B
-                    |
-                    v
-          Stage 1: BM25 Retrieval
-          Lexical Similarity
-                    |
-                    v
-          Stage 2: SBERT
-          Semantic Embeddings
-                    |
-                    v
-          Stage 3: Cross-Encoder
-          Pairwise Similarity Scoring
-                    |
-                    v
-          Stage 4: SHAP
-          Token-Level Explainability
-                    |
-                    v
-          Similarity Analysis
+```
+BM25  →  SBERT  →  Cross-encoder  →  SHAP
 ```
 
-### Stage 1 — BM25
+| Stage | Python backend (real models) | Browser demo (simulation) |
+| --- | --- | --- |
+| BM25 | `rank_bm25` lexical score | share of the suspect text's content words found in the reference |
+| SBERT | `all-MiniLM-L6-v2` cosine similarity | bag-of-words cosine similarity |
+| Cross-encoder | `cross-encoder/stsb-roberta-base` similarity score | a weighted blend of the two scores above, plus a small seeded jitter |
+| SHAP | token attributions from the real model | attribution-style numbers generated from word overlap, not computed from a model |
 
-Uses lexical retrieval to measure overlapping terms between two text inputs.
+The verdict comes from the cross-encoder score and your threshold:
 
-### Stage 2 — SBERT
+- **Likely plagiarism** if the score is at or above the threshold,
+- **Possible paraphrase** if it is below the threshold but at least 70% of it,
+- **No significant similarity** otherwise.
 
-Uses Sentence-BERT embeddings to capture semantic relationships between sentences, even when their wording differs.
+## Two ways to run it
 
-### Stage 3 — Cross-Encoder
+**1. Browser demo (what the Vercel link serves).** Static HTML, CSS and JavaScript, no server and no
+models. The scores are simulated from word overlap, so it is good for exploring the interface and
+poor at the thing the project is about: it cannot see that two sentences mean the same thing with
+different words. Its own first sample (the doctor and physician paraphrase) scores about 40%, which
+the default 70% threshold reports as "no significant similarity". The same input always gives the
+same result.
 
-Jointly processes text pairs to produce a more detailed similarity score.
-
-### Stage 4 — SHAP Explainability
-
-Uses SHAP attribution to identify tokens that contribute to the model's similarity prediction.
-
-## Technology Stack
-
-| Component | Technologies |
-|---|---|
-| Frontend | HTML, CSS, JavaScript |
-| Backend | Python, Flask |
-| NLP | BM25, Sentence-Transformers |
-| Deep Learning | PyTorch, Hugging Face Transformers |
-| Explainability | SHAP |
-| Data Processing | NumPy, Pandas, SciPy |
-| Deployment | Vercel (frontend) |
-
-## Project Structure
-
-```text
-Plagiarism-Detector-through-Sentiment-Analysis/
-│
-├── Live Demo/
-├── api.py
-├── pipeline.py
-├── sts_pipeline.py
-├── index.html
-├── app.js
-├── style.css
-├── requirements.txt
-├── vercel.json
-└── README.md
-```
-
-## Running Locally
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/sindhuja-tiwari/Plagiarism-Detector-through-Sentiment-Analysis.git
-
-cd Plagiarism-Detector-through-Sentiment-Analysis
-```
-
-### 2. Create a virtual environment
-
-```bash
-python -m venv venv
-```
-
-Activate it:
-
-**macOS / Linux**
-```bash
-source venv/bin/activate
-```
-
-**Windows**
-```bash
-venv\Scripts\activate
-```
-
-### 3. Install dependencies
+**2. Python backend (real models).** A Flask API runs the actual BM25, SBERT, cross-encoder and SHAP
+pipeline. When the page is served by this API, it uses it automatically and only falls back to the
+browser simulation if the request fails. The first request downloads the models (the cross-encoder
+is roughly 500 MB, see the comments in `pipeline.py`).
 
 ```bash
 pip install -r requirements.txt
+python api.py                      # http://localhost:5000
 ```
 
-### 4. Start the Flask application
+For production use `gunicorn -w 1 -b 0.0.0.0:5000 "api:create_app()"`. Set `SBERT_MODEL` or
+`CE_MODEL` to use different models; `cross-encoder/stsb-distilroberta-base` is a smaller one (about
+300 MB).
+
+## API
 
 ```bash
-python api.py
+curl -X POST localhost:5000/api/analyse -H "Content-Type: application/json" -d '{
+  "text_a": "The physician examined the patient and prescribed antibiotics.",
+  "text_b": "A doctor assessed the individual and recommended antibiotic medication.",
+  "threshold": 0.70,
+  "run_shap": true
+}'
 ```
 
-### 5. Open the application
+The response has `bm25_score`, `sbert_score`, `ce_score` (all 0 to 1), `shap_tokens`, `model_used`,
+`verdict` (`plagiarism`, `warning` or `clear`), `verdict_label`, `verdict_detail` and `elapsed_ms`.
+Both texts are required and each is limited to 10,000 characters. `GET /api/health` is a liveness
+check.
 
-Visit:
+## What the page shows
 
-```text
-http://localhost:5000
+- Three-tier verdict and four score meters: BM25, SBERT, cross-encoder and Semantic Lift
+  (cross-encoder minus BM25: a high lift means the texts are more alike in meaning than in wording,
+  which is typical of paraphrasing).
+- Phrase highlighting in the suspect text: exact match, stem match, or semantic match.
+- SHAP panel: the words that pushed the score up or down.
+- Sentence table: each suspect sentence matched to its closest reference sentence by word overlap,
+  with a High, Medium or Low risk label.
+- A threshold slider (40% to 90%), a switch to skip SHAP for speed, and three sample pairs.
+
+The highlighting and sentence table are always computed in the browser from word overlap, in both
+modes. Only the three scores, the verdict and the SHAP panel come from the Python backend.
+
+## Evaluating the models
+
+`sts_pipeline.py` runs the retrieval, re-ranking and cross-encoder stages on the STS Benchmark and
+reports Pearson r, Spearman ρ, MRR@k and Recall@k, then walks one paraphrase pair through every stage
+and prints SHAP explanations.
+
+```bash
+python sts_pipeline.py
 ```
 
-**Note:** The Vercel deployment currently serves the static frontend. The full Python NLP pipeline requires a separately running backend. If the API is unavailable, the frontend uses its client-side fallback implementation, which is an approximation rather than actual SBERT, cross-encoder, or SHAP inference.
+Results are not recorded here yet.
 
-## Future Improvements
+## Tests
 
-- Integrate the Python NLP backend with the deployed frontend.
-- Add document upload support (PDF and DOCX).
-- Build a larger plagiarism evaluation dataset.
-- Evaluate model performance using precision, recall, F1-score, and ROC-AUC.
-- Add similarity comparison against a document corpus.
-- Improve sentence-level explanations and visualization.
-- Introduce multilingual plagiarism detection.
+```bash
+pip install flask flask-cors pytest
+pytest -q
+```
+
+The API tests replace the ML pipeline with a stub, so they need none of the heavy dependencies and
+run in about a second. They cover the page and file serving, input validation, and the verdict
+thresholds.
+
+## Files
+
+```
+index.html, app.js, style.css   frontend (also deployed to Vercel as a static site)
+api.py                          Flask API; serves the frontend and POST /api/analyse
+pipeline.py                     BM25, SBERT, cross-encoder and SHAP stages used by the API
+sts_pipeline.py                 STS Benchmark evaluation and walkthrough
+tests/                          API tests (stubbed pipeline)
+vercel.json                     static deployment config
+```
 
 ## Limitations
 
-- Similarity scores are indicators, not definitive proof of plagiarism.
-- The deployed frontend fallback does not execute the full transformer-based NLP pipeline.
-- The Python backend requires model downloads and sufficient computational resources.
-- Semantic similarity does not necessarily imply copied content.
-
-## Author
-
-**Sindhuja Tiwari**
-
-GitHub: [@sindhuja-tiwari](https://github.com/sindhuja-tiwari)
+- The hosted demo is the browser simulation, not the real models. Hosting the Python backend
+  (it needs a host that can run PyTorch and download the models) would make the live demo match the code.
+- Scores are similarity estimates, not proof of plagiarism. Review the highlighted passages before
+  drawing any conclusion about a person.
+- The project does not do sentiment analysis, even though the repository name mentions it.
