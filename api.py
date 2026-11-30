@@ -1,6 +1,6 @@
 """
-backend/api.py
---------------
+api.py
+------
 Flask REST API that exposes the 3-stage plagiarism pipeline.
 
 Endpoints
@@ -36,7 +36,10 @@ log = logging.getLogger("plagiarism-api")
 
 # ── App factory ───────────────────────────────────────────────────────────────
 
+# The frontend files live next to this file. Only these are served, so the Python
+# source, requirements and .git folder are never exposed.
 FRONTEND_DIR = Path(__file__).parent
+FRONTEND_FILES = {"index.html", "app.js", "style.css"}
 
 _pipeline: PlagiarismPipeline | None = None
 
@@ -57,7 +60,7 @@ def get_pipeline() -> PlagiarismPipeline:
 
 
 def create_app() -> Flask:
-    app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path="")
+    app = Flask(__name__, static_folder=None)
     CORS(app)
 
     # ── Health ────────────────────────────────────────────────────────────
@@ -130,15 +133,19 @@ def create_app() -> Flask:
             }
         )
 
-    # ── SPA fallback ──────────────────────────────────────────────────────
+    # ── Frontend ──────────────────────────────────────────────────────────
 
     @app.get("/")
     def index():
         return send_from_directory(FRONTEND_DIR, "index.html")
 
-    @app.errorhandler(404)
-    def not_found(_):
-        return send_from_directory(FRONTEND_DIR, "index.html")
+    @app.get("/<path:name>")
+    def frontend_file(name):
+        if name in FRONTEND_FILES:
+            return send_from_directory(FRONTEND_DIR, name)
+        if name.startswith("api/"):
+            return jsonify({"error": "not found"}), 404
+        return send_from_directory(FRONTEND_DIR, "index.html")   # SPA fallback
 
     return app
 
