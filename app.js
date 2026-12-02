@@ -11,6 +11,22 @@ const SAMPLES = [
 ];
 let si = 0;
 
+// The browser demo has no ML models, so its numbers are a simulation. Seeding the
+// random numbers from the two texts makes it repeatable: the same input always gives
+// the same scores, highlights and attributions.
+let rand = Math.random;
+function seededRng(str){
+  let h = 1779033703 ^ str.length;
+  for(let i=0;i<str.length;i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h<<13)|(h>>>19); }
+  let s = h >>> 0;
+  return function(){
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const STOPS = new Set("a an the is are was were be been have has had do does did will would could should may might to of in for on with at by from and or but not this that it its as into about than also".split(" "));
 
 function $(id){ return document.getElementById(id); }
@@ -53,7 +69,7 @@ function buildHL(textB, textA, ce){
     if(tokA.has(cl)) return `<mark class="hl-e">${word}</mark>`;
     const stem = [...tokA].some(w=>w.length>3&&cl.length>3&&(w.startsWith(cl.slice(0,4))||cl.startsWith(w.slice(0,4))));
     if(stem) return `<mark class="hl-s">${word}</mark>`;
-    if(ce>0.55 && Math.random()<(ce-0.4)*0.28) return `<mark class="hl-m">${word}</mark>`;
+    if(ce>0.55 && rand()<(ce-0.4)*0.28) return `<mark class="hl-m">${word}</mark>`;
     return word;
   });
 }
@@ -124,7 +140,7 @@ function mockShap(a,b,ce){
   const seen=new Set(),out=[];
   for(const w of tb){
     if(seen.has(w)) continue; seen.add(w);
-    const val=ta.has(w)?0.65+Math.random()*0.28:0.04+Math.random()*0.28;
+    const val=ta.has(w)?0.65+rand()*0.28:0.04+rand()*0.28;
     out.push({token:w,shap_value:parseFloat((val*(0.5+ce*0.6)).toFixed(5))});
   }
   return out.sort((a,b)=>Math.abs(b.shap_value)-Math.abs(a.shap_value)).slice(0,8);
@@ -176,6 +192,7 @@ async function runCheck(){
   const delays=[260,560,960,runShap?1500:220];
   delays.forEach((d,i)=>setTimeout(()=>setStages(i),d));
 
+  rand = seededRng(a + "\u0000" + b);
   const t0=performance.now();
   let data;
   try{
@@ -187,7 +204,7 @@ async function runCheck(){
     else throw new Error("server");
   }catch(e){
     const bm_=bm25(a,b), sb_=cosine(a,b);
-    const ce_=Math.min(bm_*0.22+sb_*0.58+Math.random()*0.08+0.04,1);
+    const ce_=Math.min(bm_*0.22+sb_*0.58+rand()*0.08+0.04,1);
     const v=ce_>=thresh?"plagiarism":ce_>=thresh*0.7?"warning":"clear";
     data={
       bm25_score:parseFloat(bm_.toFixed(4)),sbert_score:parseFloat(sb_.toFixed(4)),
@@ -195,7 +212,7 @@ async function runCheck(){
       verdict_label:v==="plagiarism"?"Likely plagiarism detected":v==="warning"?"Possible paraphrase — review recommended":"No significant similarity found",
       verdict_detail:v==="plagiarism"?`Cross-encoder confidence ${pct(ce_)} exceeds ${pct(thresh)} threshold.`:v==="warning"?`Score ${pct(ce_)} is elevated — may be paraphrase plagiarism.`:`Score ${pct(ce_)} is below threshold. Texts appear sufficiently distinct.`,
       shap_tokens:runShap?mockShap(a,b,ce_):[],
-      model_used:"client-side",elapsed_ms:Math.round(performance.now()-t0)
+      model_used:"browser simulation, not the real models",elapsed_ms:Math.round(performance.now()-t0)
     };
   }
 
