@@ -1,5 +1,7 @@
 # PlagiarismIQ: paraphrase-aware plagiarism detection
 
+[![tests](https://github.com/sindhuja-tiwari/Semantic-Plagiarism-Detector/actions/workflows/tests.yml/badge.svg)](https://github.com/sindhuja-tiwari/Semantic-Plagiarism-Detector/actions/workflows/tests.yml)
+
 Compares a reference text with a suspect text and estimates how likely it is plagiarised, including
 when the wording has been changed. A keyword matcher misses a paraphrase; this scores meaning as well
 as shared words, and shows which words drove the verdict.
